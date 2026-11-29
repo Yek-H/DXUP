@@ -44,7 +44,11 @@ signed, so Windows SmartScreen may ask for confirmation.
 
 The separate WinMM Release artifact contains one DXUP binary, `winmm.dll`,
 with both the D3D11 and DXGI implementations linked into it. It forwards
-Windows multimedia exports to the native system library. It does not require
+Windows multimedia exports using the same original-library search order as
+OptiScaler: `plugins/winmm.dll`, `winmm-original.dll`, then the system WinMM.
+Local candidates must export the native interface and must not resolve back
+to DXUP itself. Paths are resolved relative to the proxy, not the current
+working directory. It does not require
 a separate DXUP `d3d11.dll` or `dxgi.dll`.
 
 For applications you control that load local WinMM and have ordinary

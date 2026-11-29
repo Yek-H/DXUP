@@ -40,15 +40,74 @@ namespace {
     return module;
   }
 
+  // Follow the usual WinMM proxy chain: an explicitly installed plugin,
+  // a renamed original, then the Windows system DLL. Resolve full paths
+  // relative to this DLL, never the working directory or PATH.
+  std::wstring proxyDirectory() {
+    std::wstring path(MAX_PATH, L'\0');
+    for (;;) {
+      const DWORD length = GetModuleFileNameW(selfModule(), path.data(), DWORD(path.size()));
+      if (!length)
+        return {};
+      if (length < path.size()) {
+        path.resize(length);
+        const auto slash = path.find_last_of(L"\\/");
+        return slash == std::wstring::npos ? std::wstring{} : path.substr(0, slash);
+      }
+      if (path.size() >= 32768)
+        return {};
+      path.resize(path.size() * 2);
+    }
+  }
+
+  bool hasNativeExports(HMODULE candidate) {
+    if (!candidate || candidate == selfModule())
+      return false;
+    for (const auto& entry : nativeExports) {
+      const auto address = GetProcAddress(candidate,
+        entry.name ? entry.name : MAKEINTRESOURCEA(entry.ordinal));
+      if (!address)
+        return false;
+      HMODULE owner = nullptr;
+      if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                             reinterpret_cast<LPCWSTR>(address), &owner) &&
+          owner == selfModule())
+        return false;
+    }
+    return true;
+  }
+
   HMODULE nativeWinmm() {
-    static HMODULE module = [] {
-      wchar_t directory[MAX_PATH] = {};
-      const UINT length = GetSystemDirectoryW(directory, MAX_PATH);
+    static HMODULE module = []() -> HMODULE {
+      auto tryOriginal = [](const std::wstring& path, DWORD flags, const char* source) -> HMODULE {
+        HMODULE candidate = LoadLibraryExW(path.c_str(), nullptr, flags);
+        if (!candidate)
+          return nullptr;
+        if (!hasNativeExports(candidate)) {
+          FreeLibrary(candidate);
+          dxup::logMessage(dxup::LogLevel::Warn, "DXUP WinMM: rejected incomplete or recursive %s", source);
+          return nullptr;
+        }
+        dxup::logMessage(dxup::LogLevel::Info, "DXUP WinMM: using %s", source);
+        return candidate;
+      };
+
+      const auto directory = proxyDirectory();
+      if (!directory.empty()) {
+        const DWORD localFlags = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32;
+        if (auto candidate = tryOriginal(directory + L"\\plugins\\winmm.dll", localFlags, "plugins/winmm.dll"))
+          return candidate;
+        if (auto candidate = tryOriginal(directory + L"\\winmm-original.dll", localFlags, "winmm-original.dll"))
+          return candidate;
+      }
+
+      wchar_t systemDirectory[MAX_PATH] = {};
+      const UINT length = GetSystemDirectoryW(systemDirectory, MAX_PATH);
       if (!length || length >= MAX_PATH)
-        return static_cast<HMODULE>(nullptr);
-      const std::wstring path = std::wstring(directory, length) + L"\\winmm.dll";
-      HMODULE system = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-      return system != selfModule() ? system : nullptr;
+        return nullptr;
+      return tryOriginal(std::wstring(systemDirectory, length) + L"\\winmm.dll",
+        LOAD_LIBRARY_SEARCH_SYSTEM32, "system winmm.dll");
     }();
     return module;
   }
