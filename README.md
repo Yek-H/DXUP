@@ -57,6 +57,8 @@ starts a comment:
 ```ini
 d3d11.samplerAnisotropy = 16   # force anisotropic filtering (0 turns it off)
 d3d11.samplerLodBias = -0.5    # added to every sampler's mipmap LOD bias
+d3d11.samplerMinLod = 6.0      # optional minimum mip LOD override
+d3d11.samplerMaxLod = 15.0     # optional maximum mip LOD override
 d3d11.msaaSamples = 8          # samples for multisampled targets (raises only)
 d3d11.msaaForce = true         # multisample games that draw without MSAA
 d3d11.msaaScope = geometry     # geometry (default) or all draws
@@ -143,6 +145,25 @@ together with a description.
 
 Developers can start a game in RenderDoc or PIX from the same section to
 capture what DXUP sends to Direct3D 12.
+
+### Sampler LOD limits
+
+The two optional sampler limits replace the requested backend sampler endpoints.
+Omit either setting to keep that endpoint from the application, except when
+the configured endpoint crosses it (the interval is then collapsed to the
+configured value). If both limits are present but reversed, neither is applied.
+Invalid or non-finite values are ignored. These settings affect sampler-based
+texture filtering, not the dimensions, allocation or streaming of texture data.
+Very high minimum mip levels can also affect UI, effects or other sampled textures.
+
+Example for aggressive low-detail rendering in offline tests:
+
+```ini
+d3d11.samplerAnisotropy = 0
+d3d11.samplerLodBias = 15.0
+d3d11.samplerMinLod = 6.0
+d3d11.samplerMaxLod = 15.0
+```
 
 ## Building
 

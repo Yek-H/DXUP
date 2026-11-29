@@ -13,6 +13,8 @@ namespace dxup {
   //
   //   d3d11.samplerAnisotropy = 16   force anisotropic filtering (0 turns it off)
   //   d3d11.samplerLodBias = -0.5    add to every sampler's mip LOD bias
+  //   d3d11.samplerMinLod = 6.0      override the minimum sampled mip level
+  //   d3d11.samplerMaxLod = 15.0     override the maximum sampled mip level
   //   d3d11.msaaSamples = 8          render multisampled targets with this many
   //                                  samples (raises, never lowers)
   //   d3d11.msaaForce = true         also multisample render targets and depth
@@ -162,6 +164,11 @@ namespace dxup {
     bool    shaderPrecompile  = true;
     // Added to every sampler's LOD bias.
     float   samplerLodBias    = 0.0f;
+    // Optional sampler LOD range overrides, disabled when unset.
+    bool    samplerMinLodOverride = false;
+    bool    samplerMaxLodOverride = false;
+    float   samplerMinLod = 0.0f;
+    float   samplerMaxLod = 0.0f;
     // The upscaler in place of the game's TAA: 0 off, 1 DLSS, 2 FSR, 3 XeSS
     // (upscale::Kind), its sharpening, and a further UE4 TAA shader hash.
     uint32_t upscaler         = 0;
@@ -251,6 +258,9 @@ namespace dxup {
     // The user mode driver version DXGI reports (CheckInterfaceSupport):
     // games read the maker's version number out of it. 0 keeps the real one.
     int64_t     spoofDriverVersion = 0;
+
+    // Apply only configured limits; keep the resulting interval ordered.
+    void applySamplerLodRange(float& minLod, float& maxLod) const;
 
     static UserOverrides fromConfig(const Config& config);
     static const UserOverrides& get();

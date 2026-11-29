@@ -5,6 +5,7 @@ on:
     branches: ['*']
   pull_request:
     branches: [master]
+  workflow_dispatch:
 
 jobs:
   build-windows:
@@ -14,20 +15,26 @@ jobs:
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
 
       - name: Install Meson and Ninja
         run: pip install meson ninja
 
       - name: Configure
-        run: meson setup build --backend=ninja
+        run: meson setup build --backend=ninja --buildtype=release
 
       - name: Build
         run: ninja -C build
 
+      - name: Test sampler LOD overrides
+        run: meson test -C build --print-errorlogs sampler-lod-overrides
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dxup-windows
+          name: dxup-windows-x64-release
+          if-no-files-found: error
           path: |
             build/src/**/d3d11.dll
             build/src/**/dxgi.dll

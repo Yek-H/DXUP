@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cctype>
 #include <charconv>
+#include <cmath>
+#include <limits>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -534,6 +536,20 @@ namespace dxup {
     // sample count), which is left to the user: with per-sample shading it
     // costs the NVIDIA driver several milliseconds of CPU time per frame.
     overrides.samplerLodBias = config.getFloat("d3d11.samplerLodBias", 0.0f);
+    const float unsetLod = std::numeric_limits<float>::quiet_NaN();
+    const float minLod = config.getFloat("d3d11.samplerMinLod", unsetLod);
+    const float maxLod = config.getFloat("d3d11.samplerMaxLod", unsetLod);
+    overrides.samplerMinLodOverride = std::isfinite(minLod);
+    overrides.samplerMaxLodOverride = std::isfinite(maxLod);
+    if (overrides.samplerMinLodOverride && overrides.samplerMaxLodOverride && minLod > maxLod) {
+      // Reject a contradictory explicit range instead of sending it to D3D12.
+      overrides.samplerMinLodOverride = false;
+      overrides.samplerMaxLodOverride = false;
+    }
+    if (overrides.samplerMinLodOverride)
+      overrides.samplerMinLod = minLod;
+    if (overrides.samplerMaxLodOverride)
+      overrides.samplerMaxLod = maxLod;
     overrides.asyncShaders = config.getBool("d3d11.asyncShaders", false);
     overrides.shaderPrecompile = config.getBool("d3d11.shaderPrecompile", true);
     const std::string upscaler = config.getString("d3d11.upscaler", "off");
@@ -585,6 +601,21 @@ namespace dxup {
     return overrides;
   }
 
+  void UserOverrides::applySamplerLodRange(float& minLod, float& maxLod) const {
+    if (samplerMinLodOverride)
+      minLod = samplerMinLod;
+    if (samplerMaxLodOverride)
+      maxLod = samplerMaxLod;
+
+    // A single override can cross the original opposite endpoint.
+    if (minLod > maxLod) {
+      if (samplerMinLodOverride && !samplerMaxLodOverride)
+        maxLod = minLod;
+      else if (samplerMaxLodOverride && !samplerMinLodOverride)
+        minLod = maxLod;
+    }
+  }
+
   const UserOverrides& UserOverrides::get() {
     static const UserOverrides overrides = [] {
       UserOverrides result = fromConfig(Config::get());
@@ -600,6 +631,10 @@ namespace dxup {
         result.upscalerAuto ? 1 : 0, result.spatialUpscale ? 1 : 0, result.spatialSharpness, result.renderScale, result.sdrGamma,
         result.relaxedUavBarriers ? 1 : 0, result.recordThread ? 1 : 0, result.submitThread ? 1 : 0,
         result.d3d9WorkerThread ? 1 : 0);
+      logMessage(LogLevel::Info,
+        "dxup.conf: samplerMinLod %.2f (override %d), samplerMaxLod %.2f (override %d)",
+        result.samplerMinLod, result.samplerMinLodOverride ? 1 : 0,
+        result.samplerMaxLod, result.samplerMaxLodOverride ? 1 : 0);
 #ifdef _WIN32
       if (result.spoofVendorId || result.spoofDeviceId || !result.spoofDescription.empty()) {
         char description[128] = {};
