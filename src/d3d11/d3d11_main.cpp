@@ -19,6 +19,13 @@
 
 using namespace dxup;
 
+#ifdef DXUP_STANDALONE_WINMM
+// Keep the combined DLL's graphics exports separate from native import symbols.
+#define D3D11CreateDevice dxupWinmmD3D11CreateDevice
+#define D3D11CreateDeviceAndSwapChain dxupWinmmD3D11CreateDeviceAndSwapChain
+#define D3D11On12CreateDevice dxupWinmmD3D11On12CreateDevice
+#endif
+
 // Our DLL's HINSTANCE, set in DllMain
 static HINSTANCE s_ourDllInstance = nullptr;
 
@@ -82,6 +89,7 @@ namespace {
     // Keep device-parent factories in the same DLL as exported factories.
     // Overlays hook one factory vtable; a second copy in d3d11.dll would
     // bypass their CreateSwapChain hook when the game uses GetAdapter().
+#ifndef DXUP_STANDALONE_WINMM
     wchar_t dxgiPath[MAX_PATH] = {};
     const DWORD length = GetModuleFileNameW(s_ourDllInstance, dxgiPath, MAX_PATH);
     wchar_t* name = length && length < MAX_PATH ? wcsrchr(dxgiPath, L'\\') : nullptr;
@@ -99,7 +107,9 @@ namespace {
         return static_cast<DXGIAdapter*>(sharedAdapter.Detach());
     }
 
-    // Also support an older dxgi.dll, or a standalone d3d11.dll.
+#endif
+
+    // Also support a combined DLL or a standalone d3d11.dll.
     DXGIFactory* factoryWrapper = realFactory ? new DXGIFactory(realFactory) : nullptr;
     DXGIAdapter* adapterWrapper = new DXGIAdapter(realAdapter, factoryWrapper);
 

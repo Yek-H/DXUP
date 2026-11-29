@@ -34,18 +34,30 @@ jobs:
 
       - name: Install build tools
         run: |
-          python -m pip install "meson>=1.7,<2" "ninja>=1.11,<2"
+          python -m pip install "meson>=1.7,<2" "ninja>=1.11,<2" "pefile==2024.8.26"
           meson --version
           ninja --version
 
+      - name: Generate architecture-specific WinMM exports
+        run: python src/winmm/generate_exports.py --arch ${{ matrix.arch }}
+
       - name: Configure Release (D3D10/11)
-        run: meson setup build --backend=ninja --buildtype=release -Denable_ddraw=false
+        run: meson setup build --backend=ninja --buildtype=release -Doptimization=3 -Ddebug=false -Db_ndebug=true -Denable_ddraw=false -Denable_winmm=true -Dwinmm_arch=${{ matrix.arch }}
 
       - name: Build DLLs and sampler regression test
         run: ninja -C build src/d3d11/d3d11.dll src/d3d11/dxgi.dll src/util/sampler_lod_test.exe
 
       - name: Test sampler LOD overrides
         run: meson test -C build --no-rebuild --print-errorlogs sampler-lod-overrides
+
+      - name: Build standalone WinMM
+        run: ninja -C build src/winmm/winmm.dll src/winmm/winmm_smoke_test.exe
+
+      - name: Verify standalone WinMM exports and smoke test
+        run: |
+          python src/winmm/generate_exports.py --arch ${{ matrix.arch }} --verify build/src/winmm/winmm.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          meson test -C build --no-rebuild --print-errorlogs winmm-standalone
 
       - name: Verify and package binaries
         shell: pwsh
@@ -86,6 +98,25 @@ jobs:
         with:
           name: dxup-windows-${{ matrix.arch }}-release
           path: package/
+          if-no-files-found: error
+
+      - name: Package standalone WinMM Release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path package-winmm | Out-Null
+          Copy-Item -LiteralPath build/src/winmm/winmm.dll,LICENSE,README.md,dxup.conf.example -Destination package-winmm
+          Copy-Item -LiteralPath package/build-info.txt -Destination package-winmm
+          Add-Content -Encoding ascii package-winmm/build-info.txt "Target: standalone winmm.dll"
+          Get-ChildItem package-winmm -File | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant())  $($_.Name)"
+          } | Set-Content -Encoding ascii package-winmm/SHA256SUMS.txt
+
+      - name: Upload standalone WinMM Release
+        uses: actions/upload-artifact@v4
+        with:
+          name: dxup-winmm-${{ matrix.arch }}-release
+          path: package-winmm/
           if-no-files-found: error
 
       - name: Upload build and test diagnostics

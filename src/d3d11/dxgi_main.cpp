@@ -8,7 +8,14 @@
 #include <new>
 #include <utility>
 
+#ifdef DXUP_STANDALONE_WINMM
+#define CreateDXGIFactory dxupWinmmCreateDXGIFactory
+#define CreateDXGIFactory1 dxupWinmmCreateDXGIFactory1
+#define CreateDXGIFactory2 dxupWinmmCreateDXGIFactory2
+#define DXGIDeclareAdapterRemovalSupport dxupWinmmDXGIDeclareAdapterRemovalSupport
+#else
 static HINSTANCE s_dxgiDllInstance = nullptr;
+#endif
 
 namespace {
 
@@ -85,6 +92,7 @@ namespace {
   // DXUP's adapter, and the game's own D3D10 device would come from there
   // too). DXUP's d3d11.dll next to this one is loaded first.
   void loadSiblingD3D11() {
+#ifndef DXUP_STANDALONE_WINMM
     static std::once_flag once;
     std::call_once(once, [] {
       if (GetModuleHandleW(L"d3d11.dll") || !s_dxgiDllInstance)
@@ -100,6 +108,7 @@ namespace {
       if (GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES && LoadLibraryW(path))
         logMessage(dxup::LogLevel::Info, "DXGI: loaded d3d11.dll next to dxgi.dll");
     });
+#endif
   }
 
   HRESULT createWrappedFactory(
@@ -168,6 +177,7 @@ extern "C" HRESULT __stdcall DXUPCreateDXGIAdapter(
   return S_OK;
 }
 
+#ifndef DXUP_STANDALONE_WINMM
 BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
   (void)lpvReserved;
 
@@ -183,6 +193,7 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL, DWORD fdwReason, LPVOID lpvReserved) {
   }
   return TRUE;
 }
+#endif
 
 extern "C" {
 

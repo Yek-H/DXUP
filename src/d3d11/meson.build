@@ -3,7 +3,7 @@ dxup_version_rc = {}
 if is_windows
   windows = import('windows')
   version_parts = meson.project_version().split('.')
-  foreach dll : ['dxgi.dll', 'd3d11.dll', 'ddraw.dll', 'd3d8.dll', 'd3d9.dll']
+  foreach dll : ['dxgi.dll', 'd3d11.dll', 'ddraw.dll', 'd3d8.dll', 'd3d9.dll', 'winmm.dll']
     rc = configure_file(
       input         : 'version.rc.in',
       output        : dll + '.rc',

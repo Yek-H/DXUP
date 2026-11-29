@@ -40,6 +40,23 @@ Requirements: 64-bit Windows 10 or 11, and a GPU with a Direct3D 12 driver.
 The setup and the manager need .NET Framework 4.8.1. The setup is not
 signed, so Windows SmartScreen may ask for confirmation.
 
+### Standalone WinMM (experimental)
+
+The separate WinMM Release artifact contains one DXUP binary, `winmm.dll`,
+with both the D3D11 and DXGI implementations linked into it. It forwards
+Windows multimedia exports to the native system library. It does not require
+a separate DXUP `d3d11.dll` or `dxgi.dll`.
+
+For applications you control that load local WinMM and have ordinary
+D3D11/DXGI imports in their main executable, opt in with
+`winmm.redirectStaticImports = true` in `dxup.conf`. Redirection occurs at
+the first WinMM call and therefore must precede graphics initialization.
+Dynamically resolved graphics APIs, delay-load imports and other modules'
+imports are not intercepted. Applications can also explicitly load this
+DLL and use its exported D3D11/DXGI creation functions. A filename alone
+does not ensure compatibility. No anti-cheat or loader-policy bypass is
+implemented; use only in supported, authorized/offline applications.
+
 ## Settings
 
 The manager writes each game's settings to `C:\Program Files\DXUP\games.cfg`.
@@ -181,6 +198,20 @@ UI, shadow or post-processing samples. Use in supported/offline applications;
 third-party wrappers may be incompatible with anti-cheat.
 
 ## Building
+
+The standalone build uses generated architecture-specific WinMM exports:
+
+```bat
+python -m pip install pefile
+python src/winmm/generate_exports.py --arch x64
+meson setup build_winmm --buildtype=release -Denable_winmm=true -Dwinmm_arch=x64 -Denable_ddraw=false
+ninja -C build_winmm src/winmm/winmm.dll src/winmm/winmm_smoke_test.exe
+meson test -C build_winmm --print-errorlogs winmm-standalone
+```
+
+Use an x86 developer prompt and replace both architecture arguments with
+`x86` for a 32-bit build. The CI verifies export parity, PE architecture and
+WinMM forwarding before publishing a separate single-DLL archive.
 
 The [Build DXUP workflow](../../actions/workflows/build.yml) produces separate
 portable Direct3D 10/11 Release packages for Windows x64 and x86. Each contains

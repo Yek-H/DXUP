@@ -17,6 +17,14 @@ if enable_d3d11
   subdir('d3d11')
 endif
 
+# Optional combined WinMM / D3D11 / DXGI library.
+if get_option('enable_winmm')
+  if not is_windows or not enable_d3d11 or not enable_d3d12_backend or cpp.get_argument_syntax() != 'msvc'
+    error('enable_winmm requires Windows, MSVC, D3D11 and the D3D12 backend')
+  endif
+  subdir('winmm')
+endif
+
 # Direct3D 7 to 9 on the D3D11 front end
 if enable_ddraw
   subdir('legacy')

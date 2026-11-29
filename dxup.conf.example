@@ -13,3 +13,8 @@
 # dxgi.renderScale = 0.5
 # dxgi.upscale = spatial
 # dxgi.upscaleSharpness = 0
+
+# For the standalone WinMM build only, opt in to redirect the primary
+# application's ordinary D3D11/DXGI imports at its first WinMM call.
+# No effect on the regular d3d11.dll/dxgi.dll builds.
+# winmm.redirectStaticImports = true

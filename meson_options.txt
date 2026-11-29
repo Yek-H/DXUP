@@ -24,3 +24,9 @@ option('ffx_sdk', type : 'string', value : '',
 
 option('xess_sdk', type : 'string', value : '',
   description : 'Intel XeSS SDK folder (inc/xess/)')
+
+option('enable_winmm', type : 'boolean', value : false,
+  description : 'Build the opt-in standalone WinMM/D3D11/DXGI compatibility DLL')
+
+option('winmm_arch', type : 'combo', choices : ['x64', 'x86'], value : 'x64',
+  description : 'Architecture used by the generated WinMM export forwarding stubs')
