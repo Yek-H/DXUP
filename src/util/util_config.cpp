@@ -535,8 +535,12 @@ namespace dxup {
     // Supersampling looks sharper with a negative bias (-0.5 * log2 of the
     // sample count), which is left to the user: with per-sample shading it
     // costs the NVIDIA driver several milliseconds of CPU time per frame.
-    overrides.samplerLodBias = config.getFloat("d3d11.samplerLodBias", 0.0f);
     const float unsetLod = std::numeric_limits<float>::quiet_NaN();
+    const float lodBias = config.getFloat("d3d11.samplerLodBias", unsetLod);
+    if (std::isfinite(lodBias)) {
+      overrides.samplerLodBias = lodBias;
+      overrides.samplerLodBiasFixed = config.getBool("d3d11.samplerLodBiasFixed", false);
+    }
     const float minLod = config.getFloat("d3d11.samplerMinLod", unsetLod);
     const float maxLod = config.getFloat("d3d11.samplerMaxLod", unsetLod);
     overrides.samplerMinLodOverride = std::isfinite(minLod);
@@ -601,6 +605,13 @@ namespace dxup {
     return overrides;
   }
 
+  float UserOverrides::applySamplerLodBias(float original, float minAllowed, float maxAllowed) const {
+    if (!samplerLodBiasFixed && samplerLodBias == 0.0f)
+      return original;
+    const float bias = samplerLodBiasFixed ? samplerLodBias : original + samplerLodBias;
+    return (std::min)((std::max)(bias, minAllowed), maxAllowed);
+  }
+
   void UserOverrides::applySamplerLodRange(float& minLod, float& maxLod) const {
     if (samplerMinLodOverride)
       minLod = samplerMinLod;
@@ -632,7 +643,8 @@ namespace dxup {
         result.relaxedUavBarriers ? 1 : 0, result.recordThread ? 1 : 0, result.submitThread ? 1 : 0,
         result.d3d9WorkerThread ? 1 : 0);
       logMessage(LogLevel::Info,
-        "dxup.conf: samplerMinLod %.2f (override %d), samplerMaxLod %.2f (override %d)",
+        "dxup.conf: samplerLodBias mode %s, samplerMinLod %.2f (override %d), samplerMaxLod %.2f (override %d)",
+        result.samplerLodBiasFixed ? "fixed" : "additive",
         result.samplerMinLod, result.samplerMinLodOverride ? 1 : 0,
         result.samplerMaxLod, result.samplerMaxLodOverride ? 1 : 0);
 #ifdef _WIN32

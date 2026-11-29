@@ -1,0 +1,15 @@
+# DXUP sampler override example (all overrides disabled by default).
+# Copy this file to dxup.conf next to d3d11.dll and dxgi.dll and uncomment
+# only the options you want. Restart the application after changing them.
+# DXUP normally preserves application settings.
+
+# d3d11.samplerAnisotropy = 0
+# d3d11.samplerLodBias = 15.0
+# d3d11.samplerLodBiasFixed = true
+# d3d11.samplerMinLod = 6.0
+# d3d11.samplerMaxLod = 15.0
+
+# Optional overall render scaling, not texture-memory reduction:
+# dxgi.renderScale = 0.5
+# dxgi.upscale = spatial
+# dxgi.upscaleSharpness = 0

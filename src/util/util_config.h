@@ -13,6 +13,7 @@ namespace dxup {
   //
   //   d3d11.samplerAnisotropy = 16   force anisotropic filtering (0 turns it off)
   //   d3d11.samplerLodBias = -0.5    add to every sampler's mip LOD bias
+  //   d3d11.samplerLodBiasFixed = true  replace, rather than add, a valid bias
   //   d3d11.samplerMinLod = 6.0      override the minimum sampled mip level
   //   d3d11.samplerMaxLod = 15.0     override the maximum sampled mip level
   //   d3d11.msaaSamples = 8          render multisampled targets with this many
@@ -164,6 +165,7 @@ namespace dxup {
     bool    shaderPrecompile  = true;
     // Added to every sampler's LOD bias.
     float   samplerLodBias    = 0.0f;
+    bool    samplerLodBiasFixed = false;
     // Optional sampler LOD range overrides, disabled when unset.
     bool    samplerMinLodOverride = false;
     bool    samplerMaxLodOverride = false;
@@ -258,6 +260,9 @@ namespace dxup {
     // The user mode driver version DXGI reports (CheckInterfaceSupport):
     // games read the maker's version number out of it. 0 keeps the real one.
     int64_t     spoofDriverVersion = 0;
+
+    // Resolve the backend bias within the API's allowed bounds.
+    float applySamplerLodBias(float original, float minAllowed, float maxAllowed) const;
 
     // Apply only configured limits; keep the resulting interval ordered.
     void applySamplerLodRange(float& minLod, float& maxLod) const;

@@ -1,40 +1,97 @@
-name: Build
+name: Build DXUP
 
 on:
   push:
-    branches: ['*']
+    branches: ['**']
   pull_request:
     branches: [master]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-windows:
+    name: Windows ${{ matrix.arch }} Release
     runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, x86]
+
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
         with:
-          arch: x64
+          arch: ${{ matrix.arch }}
 
-      - name: Install Meson and Ninja
-        run: pip install meson ninja
+      - name: Install build tools
+        run: |
+          python -m pip install "meson>=1.7,<2" "ninja>=1.11,<2"
+          meson --version
+          ninja --version
 
-      - name: Configure
-        run: meson setup build --backend=ninja --buildtype=release
+      - name: Configure Release (D3D10/11)
+        run: meson setup build --backend=ninja --buildtype=release -Denable_ddraw=false
 
-      - name: Build
-        run: ninja -C build
+      - name: Build DLLs and sampler regression test
+        run: ninja -C build src/d3d11/d3d11.dll src/d3d11/dxgi.dll src/util/sampler_lod_test.exe
 
       - name: Test sampler LOD overrides
-        run: meson test -C build --print-errorlogs sampler-lod-overrides
+        run: meson test -C build --no-rebuild --print-errorlogs sampler-lod-overrides
 
-      - name: Upload artifacts
+      - name: Verify and package binaries
+        shell: pwsh
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expectedMachine = if ($env:TARGET_ARCH -eq 'x64') { 0x8664 } else { 0x014c }
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          foreach ($name in @('d3d11.dll', 'dxgi.dll')) {
+            $path = Join-Path 'build/src/d3d11' $name
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing $path" }
+            $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $path).Path)
+            if ($bytes.Length -lt 64 -or $bytes[0] -ne 0x4d -or $bytes[1] -ne 0x5a) { throw "Invalid PE file: $name" }
+            $offset = [BitConverter]::ToInt32($bytes, 0x3c)
+            if ($offset -lt 0 -or $offset -gt ($bytes.Length - 24) -or [BitConverter]::ToUInt32($bytes, $offset) -ne 0x00004550) { throw "Invalid PE signature: $name" }
+            $machine = [BitConverter]::ToUInt16($bytes, $offset + 4)
+            if ($machine -ne $expectedMachine) { throw "Wrong architecture for $name (machine $machine)" }
+            Copy-Item -LiteralPath $path -Destination package
+          }
+          Copy-Item -LiteralPath LICENSE,README.md,dxup.conf.example -Destination package
+          @(
+            "DXUP portable D3D10/11 Release"
+            "Architecture: $env:TARGET_ARCH"
+            "Commit: $(git rev-parse HEAD)"
+            "Run: $env:GITHUB_RUN_ID"
+            "Meson: $(meson --version)"
+            "Ninja: $(ninja --version)"
+          ) | Set-Content -Encoding ascii package/build-info.txt
+          $checksums = Get-ChildItem package -File | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant())  $($_.Name)"
+          }
+          $checksums | Set-Content -Encoding ascii package/SHA256SUMS.txt
+          Get-ChildItem package
+
+      - name: Upload portable Release artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dxup-windows-x64-release
+          name: dxup-windows-${{ matrix.arch }}-release
+          path: package/
           if-no-files-found: error
-          path: |
-            build/src/**/d3d11.dll
-            build/src/**/dxgi.dll
+
+      - name: Upload build and test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dxup-diagnostics-${{ matrix.arch }}
+          path: build/meson-logs/
+          if-no-files-found: ignore

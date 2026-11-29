@@ -366,7 +366,8 @@ namespace dxup {
     const UserOverrides& overrides = UserOverrides::get();
     SamplerDesc backendDesc = convertSamplerDesc(desc);
     overrideSamplerAnisotropy(backendDesc, overrides.samplerAnisotropy);
-    overrideSamplerLodBias(backendDesc, overrides.samplerLodBias);
+    backendDesc.mipLodBias = overrides.applySamplerLodBias(backendDesc.mipLodBias,
+      D3D11_MIP_LOD_BIAS_MIN, D3D11_MIP_LOD_BIAS_MAX);
     overrides.applySamplerLodRange(backendDesc.minLod, backendDesc.maxLod);
     return m_backend->createSampler(backendDesc);
   }

@@ -57,6 +57,7 @@ starts a comment:
 ```ini
 d3d11.samplerAnisotropy = 16   # force anisotropic filtering (0 turns it off)
 d3d11.samplerLodBias = -0.5    # added to every sampler's mipmap LOD bias
+d3d11.samplerLodBiasFixed = false # true replaces the original bias when a valid bias is set
 d3d11.samplerMinLod = 6.0      # optional minimum mip LOD override
 d3d11.samplerMaxLod = 15.0     # optional maximum mip LOD override
 d3d11.msaaSamples = 8          # samples for multisampled targets (raises only)
@@ -148,6 +149,12 @@ capture what DXUP sends to Direct3D 12.
 
 ### Sampler LOD limits
 
+By default the bias is additive, preserving upstream DXUP behavior. Set
+`d3d11.samplerLodBiasFixed = true` alongside a valid numeric
+`d3d11.samplerLodBias` to replace the application's bias, including an explicit
+zero. The effective bias is clamped to the Direct3D API range (-16 to 15.99).
+Missing, invalid and non-finite bias values are ignored even in fixed mode.
+
 The two optional sampler limits replace the requested backend sampler endpoints.
 Omit either setting to keep that endpoint from the application, except when
 the configured endpoint crosses it (the interval is then collapsed to the
@@ -161,11 +168,27 @@ Example for aggressive low-detail rendering in offline tests:
 ```ini
 d3d11.samplerAnisotropy = 0
 d3d11.samplerLodBias = 15.0
+d3d11.samplerLodBiasFixed = true
 d3d11.samplerMinLod = 6.0
 d3d11.samplerMaxLod = 15.0
 ```
 
+The added sampler controls can be configured manually in a local `dxup.conf`
+(the file takes precedence over the manager's `games.cfg`).
+No new Manager UI controls are included. Changes require restarting the app.
+Sampler overrides do not downsize textures in VRAM and can visibly affect
+UI, shadow or post-processing samples. Use in supported/offline applications;
+third-party wrappers may be incompatible with anti-cheat.
+
 ## Building
+
+The [Build DXUP workflow](../../actions/workflows/build.yml) produces separate
+portable Direct3D 10/11 Release packages for Windows x64 and x86. Each contains
+`d3d11.dll`, `dxgi.dll`, a commented configuration example, the MIT license,
+source commit/build information and SHA-256 checksums. Use the package matching
+the application's executable architecture. No external upscaler SDKs, legacy
+API DLLs or Manager installer are included. The workflow builds and runs
+sampler regression tests before publishing the binary artifact.
 
 DXUP builds with Meson, Ninja and the MSVC toolchain (Visual Studio with the
 C++ workload and a Windows SDK), from a developer command prompt:
