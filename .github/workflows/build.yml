@@ -57,7 +57,7 @@ jobs:
         run: |
           python src/winmm/generate_exports.py --arch ${{ matrix.arch }} --verify build/src/winmm/winmm.dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          meson test -C build --no-rebuild --print-errorlogs winmm-standalone
+          meson test -C build --no-rebuild --print-errorlogs winmm-standalone winmm-graphics-device
 
       - name: Verify and package binaries
         shell: pwsh

@@ -32,3 +32,8 @@ winmm_test = executable('winmm_smoke_test',
 test('winmm-standalone', winmm_test, depends : winmm_dll,
   env : ['DXUP_CONFIG_FILE=' + (meson.current_source_dir() / 'winmm-test.conf')],
 )
+# Keep graphics/device validation distinct from the export-only smoke test.
+test('winmm-graphics-device', winmm_test, args : ['--device'],
+  depends : winmm_dll, timeout : 120,
+  env : ['DXUP_CONFIG_FILE=' + (meson.current_source_dir() / 'winmm-test.conf')],
+)

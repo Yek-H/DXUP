@@ -215,7 +215,9 @@ meson test -C build_winmm --print-errorlogs winmm-standalone
 
 Use an x86 developer prompt and replace both architecture arguments with
 `x86` for a 32-bit build. The CI verifies export parity, PE architecture and
-WinMM forwarding before publishing a separate single-DLL archive.
+WinMM forwarding and actual DXUP device/sampler creation using Microsoft's
+WARP software renderer before publishing a separate single-DLL archive.
+This validates a controlled host, not compatibility with any specific game.
 
 The [Build DXUP workflow](../../actions/workflows/build.yml) produces separate
 portable Direct3D 10/11 Release packages for Windows x64 and x86. Each contains

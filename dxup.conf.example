@@ -1,5 +1,6 @@
 # DXUP sampler override example (all overrides disabled by default).
-# Copy this file to dxup.conf next to d3d11.dll and dxgi.dll and uncomment
+# Copy this file to dxup.conf next to the DXUP DLLs (or standalone winmm.dll)
+# and uncomment
 # only the options you want. Restart the application after changing them.
 # DXUP normally preserves application settings.
 
