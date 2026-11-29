@@ -86,10 +86,10 @@ namespace {
           return nullptr;
         if (!hasNativeExports(candidate)) {
           FreeLibrary(candidate);
-          dxup::logMessage(dxup::LogLevel::Warn, "DXUP WinMM: rejected incomplete or recursive %s", source);
+          logMessage(dxup::LogLevel::Warn, "DXUP WinMM: rejected incomplete or recursive %s", source);
           return nullptr;
         }
-        dxup::logMessage(dxup::LogLevel::Info, "DXUP WinMM: using %s", source);
+        logMessage(dxup::LogLevel::Info, "DXUP WinMM: using %s", source);
         return candidate;
       };
 
@@ -204,7 +204,7 @@ extern "C" UINT WINAPI DXUPWinmmInitialize() {
     // Explicit opt-in only; leave unrelated WinMM applications untouched.
     if (dxup::Config::get().getBool("winmm.redirectStaticImports", false)) {
       graphicsImports = redirectHostGraphicsImports();
-      dxup::logMessage(dxup::LogLevel::Info, "DXUP WinMM: redirected %u host graphics imports", graphicsImports);
+      logMessage(dxup::LogLevel::Info, "DXUP WinMM: redirected %u host graphics imports", graphicsImports);
     }
   });
   return graphicsImports;
@@ -220,7 +220,7 @@ extern "C" FARPROC __cdecl dxupResolveWinmm(UINT index) {
   HMODULE module = nativeWinmm();
   address = module ? GetProcAddress(module, entry.name ? entry.name : MAKEINTRESOURCEA(entry.ordinal)) : nullptr;
   if (!address) {
-    dxup::logMessage(dxup::LogLevel::Error, "DXUP WinMM: missing system export %u", unsigned(entry.ordinal));
+    logMessage(dxup::LogLevel::Error, "DXUP WinMM: missing system export %u", unsigned(entry.ordinal));
     RaiseFailFastException(nullptr, nullptr, 0);
   }
   DXUPWinmmInitialize();
